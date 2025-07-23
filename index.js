@@ -13,8 +13,6 @@ const password = process.env.DB_PASSWORD;
 const user = process.env.DB_USER;
 
 
-console.log(password, user)
-
 const uri = `mongodb+srv://${user}:${password}@database.ladqix6.mongodb.net/?retryWrites=true&w=majority&appName=Database`;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
@@ -32,6 +30,64 @@ async function run() {
     await client.connect();
 
     // All the APIs write below: 
+    const mydb = client.db("ApartmentData")
+    const apartments = mydb.collection("apartments")
+    const agreements = mydb.collection("agreements")
+    const payments = mydb.collection("payments")
+    const coupons = mydb.collection("coupons")
+
+
+    //Crud Operations here:
+
+    app.post('/applications', async (req, res) => {
+      try {
+        const applicationData = req.body;
+        console.log(applicationData)
+
+        // Check if already applied
+        const alreadyExists = await agreements.findOne({
+          email: applicationData.email,
+          apartment_no: applicationData.apartment_no
+        });
+
+        if (alreadyExists) {
+          return res.status(409).json({ message: "You have already applied for this apartment." });
+        }
+
+        // Add status and timestamp
+        applicationData.status = "pending";
+        applicationData.createdAt = new Date();
+
+        const result = await agreements.insertOne(applicationData);
+
+        res.status(201).json({
+          message: "Agreement request submitted successfully.",
+          insertedId: result.insertedId
+        });
+      } catch (err) {
+        console.error("POST /applications error:", err);
+        res.status(500).json({ message: "Server error", error: err.message });
+      }
+    });
+
+
+
+    app.get('/apartments', async (req, res) => {
+      const result = await apartments.find().toArray();
+      res.send(result);
+    })
+
+
+    app.post("/payment-history", async (req, res) => {
+      const payment = req.body;
+      try {
+        const result = await payments.insertOne(payment);
+        res.send({ insertedId: result.insertedId });
+      } catch (error) {
+        res.status(500).send({ message: "Error saving payment", error });
+      }
+    });
+
 
 
 
