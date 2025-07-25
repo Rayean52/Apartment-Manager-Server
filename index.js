@@ -4,6 +4,7 @@ const app = express()
 const cors = require('cors')
 const port = process.env.PORT || 3000
 const { MongoClient, ServerApiVersion } = require('mongodb');
+const { ObjectId } = require("mongodb");
 
 // Middleware
 app.use(cors());
@@ -27,7 +28,7 @@ const client = new MongoClient(uri, {
 async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
-    await client.connect();
+    // await client.connect();
 
     // All the APIs write below: 
     const mydb = client.db("ApartmentData")
@@ -35,6 +36,7 @@ async function run() {
     const agreements = mydb.collection("agreements")
     const payments = mydb.collection("payments")
     const coupons = mydb.collection("coupons")
+    const announcements = mydb.collection("announcements")
 
 
     //Crud Operations here:
@@ -71,13 +73,6 @@ async function run() {
     });
 
 
-
-    app.get('/apartments', async (req, res) => {
-      const result = await apartments.find().toArray();
-      res.send(result);
-    })
-
-
     app.post("/payment-history", async (req, res) => {
       const payment = req.body;
       try {
@@ -89,13 +84,161 @@ async function run() {
     });
 
 
+    app.post('/coupons', async (req, res) => {
+      try {
+        const { code, discount, expiresAt } = req.body;
+
+        // Create and insert coupon
+        const newCoupon = {
+          code,
+          discount,
+          expiresAt: new Date(expiresAt),
+          createdAt: new Date()
+        };
+
+        const result = await coupons.insertOne(newCoupon);
+        res.status(201).json({
+          message: 'Coupon created successfully',
+          insertedId: result.insertedId
+        });
+      } catch (err) {
+        console.error('POST /coupons error:', err);
+        res.status(500).json({ message: 'Server error', error: err.message });
+      }
+    });
+
+
+    app.post('/payment-history', async (req, res) => {
+      try {
+        const paymentData = req.body;
+
+        // Add timestamp
+        paymentData.paidAt = new Date();
+
+        const result = await payments.insertOne(paymentData);
+
+        res.status(201).json({
+          message: "Payment saved successfully",
+          insertedId: result.insertedId
+        });
+      } catch (error) {
+        console.error("POST /payment-history error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+
+
+    app.post("/announcements", async (req, res) => {
+      try {
+        const announcement = req.body;
+
+        if (!announcement.title || !announcement.description) {
+          return res.status(400).json({ message: "Title and description are required" });
+        }
+
+        announcement.createdAt = new Date();
+
+        const result = await announcements.insertOne(announcement);
+        res.status(201).json({ message: "Announcement posted", insertedId: result.insertedId });
+      } catch (error) {
+        console.error("POST /announcements error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+
+
+
+    app.get('/apartments', async (req, res) => {
+      const result = await apartments.find().toArray();
+      res.send(result);
+    })
+
+
+    app.get('/applications', async (req, res) => {
+      try {
+        const result = await agreements.find().sort({ _id: -1 }).toArray(); 
+        res.status(200).json(result);
+      } catch (error) {
+        console.error("GET /applications error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+
+
+    app.get('/coupons', async (req, res) => {
+      try {
+        const result = await coupons.find().toArray();
+        res.status(200).json(result);
+      } catch (err) {
+        console.error('GET /coupons error:', err);
+        res.status(500).json({ message: 'Server error', error: err.message });
+      }
+    });
+
+
+    app.get('/payments/:email', async (req, res) => {
+      try {
+        const email = req.params.email;
+
+        if (!email) {
+          return res.status(400).json({ message: "Email parameter is required" });
+        }
+
+        const userPayments = await payments.find({ email }).toArray();
+
+        res.status(200).json(userPayments);
+      } catch (error) {
+        console.error("GET /payments/:email error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+
+
+    app.get('/announcements', async (req, res) => {
+      try {
+        const result = await announcements.find().sort({ createdAt: -1 }).toArray(); // latest first
+        res.status(200).json(result);
+      } catch (error) {
+        console.error("GET /announcements error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+
+
+    app.patch('/applications/status/:email', async (req, res) => {
+      const email = req.params.email;
+      const { status, role } = req.body;
+
+      try {
+        const result = await agreements.updateOne(
+          { email },
+          { $set: { status, role } }
+        );
+
+        res.status(200).json(result);
+      } catch (error) {
+        res.status(500).json({ message: "Failed to update status", error: error.message });
+      }
+    });
+
+
+    app.delete('/applications/:email', async (req, res) => {
+      const email = req.params.email;
+
+      try {
+        const result = await agreements.deleteOne({ email });
+        res.status(200).json(result);
+      } catch (error) {
+        res.status(500).json({ message: "Failed to delete", error: error.message });
+      }
+    });
 
 
 
 
     // Send a ping to confirm a successful connection
-    await client.db("admin").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!");
+    // await client.db("admin").command({ ping: 1 });
+    // console.log("Pinged your deployment. You successfully connected to MongoDB!");
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
