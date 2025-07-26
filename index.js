@@ -147,6 +147,29 @@ async function run() {
     });
 
 
+    app.post("/coupons", async (req, res) => {
+      try {
+        const coupon = req.body;
+        const result = await coupons.insertOne(coupon);
+        res.status(201).json({ insertedId: result.insertedId });
+      } catch (error) {
+        console.error("POST /coupons error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+
+
+    // GET /coupons - Fetch all coupons
+    app.get("/coupons", async (req, res) => {
+      try {
+        const result = await coupons.find().sort({ _id: -1 }).toArray();
+        res.status(200).json(result);
+      } catch (error) {
+        console.error("GET /coupons error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+
 
     app.get('/apartments', async (req, res) => {
       const result = await apartments.find().toArray();
@@ -163,6 +186,21 @@ async function run() {
         res.status(500).json({ message: "Server error", error: error.message });
       }
     });
+
+    app.get('/applications-members', async (req, res) => {
+      try {
+        const result = await agreements
+          .find({ role: "member" }) // Only fetch those with role = member
+          .sort({ _id: -1 })        // Sort by newest first
+          .toArray();
+
+        res.status(200).json(result);
+      } catch (error) {
+        console.error("GET /applications error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+
 
 
     app.get('/coupons', async (req, res) => {
@@ -205,6 +243,23 @@ async function run() {
     });
 
 
+    app.get('/user-role', async (req, res) => {
+      try {
+        const { email } = req.query;
+        const result = await agreements.findOne({ email });
+
+        if (!result) {
+          return res.status(404).json({ message: 'User not found' });
+        }
+
+        return res.status(200).json({ role: result.role });
+      } catch (err) {
+        res.status(500).json({ message: 'Server error', error: err.message });
+      }
+    });
+
+
+
     app.patch('/applications/status/:email', async (req, res) => {
       const email = req.params.email;
       const { status, role } = req.body;
@@ -220,6 +275,23 @@ async function run() {
         res.status(500).json({ message: "Failed to update status", error: error.message });
       }
     });
+
+
+    app.patch('/applications/role/:id', async (req, res) => {
+      try {
+        const id = req.params.id;
+        const result = await agreements.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { role: "user" } }
+        );
+
+        res.status(200).json(result);
+      } catch (error) {
+        console.error("PATCH /applications/role/:id error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
+      }
+    });
+
 
 
     app.delete('/applications/:email', async (req, res) => {
