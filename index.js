@@ -83,27 +83,26 @@ async function run() {
       }
     });
 
-
-    app.post('/coupons', async (req, res) => {
+    app.post("/coupons", async (req, res) => {
       try {
-        const { code, discount, expiresAt } = req.body;
+        const { code, discount, description } = req.body;
 
-        // Create and insert coupon
+        if (!code || !discount || !description) {
+          return res.status(400).json({ message: "All fields (code, discount, description) are required." });
+        }
+
         const newCoupon = {
           code,
-          discount,
-          expiresAt: new Date(expiresAt),
+          discount: Number(discount),
+          description,
           createdAt: new Date()
         };
 
         const result = await coupons.insertOne(newCoupon);
-        res.status(201).json({
-          message: 'Coupon created successfully',
-          insertedId: result.insertedId
-        });
-      } catch (err) {
-        console.error('POST /coupons error:', err);
-        res.status(500).json({ message: 'Server error', error: err.message });
+        res.status(201).json({ insertedId: result.insertedId });
+      } catch (error) {
+        console.error("POST /coupons error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
       }
     });
 
@@ -146,17 +145,6 @@ async function run() {
       }
     });
 
-
-    app.post("/coupons", async (req, res) => {
-      try {
-        const coupon = req.body;
-        const result = await coupons.insertOne(coupon);
-        res.status(201).json({ insertedId: result.insertedId });
-      } catch (error) {
-        console.error("POST /coupons error:", error);
-        res.status(500).json({ message: "Server error", error: error.message });
-      }
-    });
 
 
     // GET /coupons - Fetch all coupons
@@ -205,13 +193,34 @@ async function run() {
 
     app.get('/coupons', async (req, res) => {
       try {
-        const result = await coupons.find().toArray();
+        const result = await coupons.find().limit(6).toArray(); // only 6 coupons
         res.status(200).json(result);
       } catch (err) {
         console.error('GET /coupons error:', err);
         res.status(500).json({ message: 'Server error', error: err.message });
       }
     });
+
+
+
+    app.get('/coupons/:code', async (req, res) => {
+      const { code } = req.params;
+
+      try {
+        const query = { couponCode: code };
+        const coupon = await db.collection('coupons').findOne(query);
+
+        if (!coupon) {
+          return res.status(404).json({ message: 'Coupon not found' });
+        }
+
+        res.json(coupon);
+      } catch (error) {
+        console.error('Error fetching coupon:', error);
+        res.status(500).json({ message: 'Server error while fetching coupon' });
+      }
+    });
+
 
 
     app.get('/payments/:email', async (req, res) => {
@@ -255,6 +264,28 @@ async function run() {
         return res.status(200).json({ role: result.role });
       } catch (err) {
         res.status(500).json({ message: 'Server error', error: err.message });
+      }
+    });
+
+
+    app.get('/member-apartment', async (req, res) => {
+      const email = req.query.email;
+
+      if (!email) {
+        return res.status(400).json({ message: "Email query parameter is required" });
+      }
+
+      try {
+        const agreement = await agreements.findOne({ email, role: 'member' });
+
+        if (!agreement) {
+          return res.status(404).json({ message: "No apartment found for this member" });
+        }
+
+        res.status(200).json(agreement);
+      } catch (error) {
+        console.error("GET /member-apartment error:", error);
+        res.status(500).json({ message: "Server error", error: error.message });
       }
     });
 
