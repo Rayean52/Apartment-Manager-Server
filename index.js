@@ -85,14 +85,13 @@ async function run() {
 
     app.post("/coupons", async (req, res) => {
       try {
-        const { code, discount, description } = req.body;
-
-        if (!code || !discount || !description) {
-          return res.status(400).json({ message: "All fields (code, discount, description) are required." });
-        }
+        const { code, discount, description, image, title, id } = req.body;
 
         const newCoupon = {
           code,
+          image,
+          title,
+          id,
           discount: Number(discount),
           description,
           createdAt: new Date()
@@ -150,7 +149,7 @@ async function run() {
     // GET /coupons - Fetch all coupons
     app.get("/coupons", async (req, res) => {
       try {
-        const result = await coupons.find().sort({ _id: -1 }).toArray();
+        const result = await coupons.find().sort({ _id: -1 }).limit(3).toArray();
         res.status(200).json(result);
       } catch (error) {
         console.error("GET /coupons error:", error);
